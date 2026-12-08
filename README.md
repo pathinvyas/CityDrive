@@ -4,6 +4,10 @@ CityDrive is a relational
 database for a city-wide fleet of autonomous taxis in Greater Sudbury, Ontario, with an interactive
 fleet simulator built from the same data.
 
+
+## Check the simulator now!!!
+https://github.com/pathinvyas/CityDrive
+
 ## What is in this repository
 
 | Folder | Contents |
