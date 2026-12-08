@@ -1,6 +1,6 @@
 # CityDrive: robotaxi fleet database
 
-Final project for COSC 2307 Database Programming, Laurentian University. CityDrive is a relational
+CityDrive is a relational
 database for a city-wide fleet of autonomous taxis in Greater Sudbury, Ontario, with an interactive
 fleet simulator built from the same data.
 
