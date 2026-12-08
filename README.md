@@ -6,7 +6,9 @@ fleet simulator built from the same data.
 
 
 ## Check the simulator now!!!
-(https://github.com/pathinvyas/CityDrive/deployments/github-pages)
+[(https://github.com/pathinvyas/CityDrive/deployments/github-pages)](https://pathinvyas.github.io/CityDrive/)
+
+
 ## What is in this repository
 
 | Folder | Contents |
