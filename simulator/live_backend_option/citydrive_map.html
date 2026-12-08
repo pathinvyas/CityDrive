@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>CityDrive — Live Fleet</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+  :root { --ink:#1b2430; --muted:#6b7482; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; color: var(--ink); }
+  #map { position:absolute; inset:0; }
+  .card { position:absolute; z-index:1000; background:rgba(255,255,255,.96); border-radius:12px;
+          box-shadow:0 3px 14px rgba(0,0,0,.18); padding:14px 16px; }
+  #panel { top:14px; left:14px; min-width:210px; }
+  #panel h1 { font-size:16px; margin:0 0 2px; }
+  #panel .sub { font-size:12px; color:var(--muted); margin-bottom:8px; }
+  #panel .row { display:flex; align-items:center; gap:8px; padding:2px 0; font-size:13px; }
+  #panel .row .n { font-weight:700; margin-left:auto; }
+  #panel .row .b { font-size:11px; color:var(--muted); width:40px; text-align:right; }
+  #panel .foot { font-size:10px; color:var(--muted); margin-top:8px; }
+  #legend { bottom:14px; left:14px; }
+  #legend h2 { font-size:12px; margin:0 0 6px; }
+  #legend .row { display:flex; align-items:center; gap:8px; font-size:12px; padding:1px 0; }
+  .dot { width:13px; height:13px; border-radius:50%; border:1.5px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.15); }
+  #badge { top:14px; right:14px; font-size:12px; font-weight:600; padding:6px 12px; border-radius:20px; }
+  #badge.live { background:#e4f6ec; color:#1d7a43; }
+  #badge.snap { background:#eef0f3; color:#5a636f; }
+  .stn { font-size:15px; line-height:22px; text-align:center; }
+  .leaflet-tooltip.car { font-size:12px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="panel" class="card">
+  <h1>CityDrive — Live Fleet</h1>
+  <div class="sub" id="sub">Greater Sudbury</div>
+  <div id="stats"></div>
+  <div class="foot" id="foot"></div>
+</div>
+<div id="legend" class="card">
+  <h2>Legend</h2>
+  <div id="legrows"></div>
+  <div class="row" style="margin-top:4px;"><span class="stn">⚡</span><span>charging station</span></div>
+</div>
+<div id="badge" class="snap">Snapshot</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const BOOTSTRAP = {"cars":[{"car_id":1,"model_name":"CityDrive AV-1 Sedan","status":"free","battery_pct":49.51,"lng":-80.87344,"lat":46.56838},{"car_id":2,"model_name":"CityDrive AV-1 Sedan","status":"on_ride","battery_pct":62.42,"lng":-80.86463,"lat":46.56564},{"car_id":3,"model_name":"CityDrive AV-X Pilot","status":"free","battery_pct":71.48,"lng":-80.98394,"lat":46.60507},{"car_id":4,"model_name":"CityDrive AV-2 SUV","status":"charging","battery_pct":91.5,"lng":-80.95991,"lat":46.48925},{"car_id":5,"model_name":"CityDrive AV-3 Van","status":"free","battery_pct":97.22,"lng":-80.84808,"lat":46.48489},{"car_id":6,"model_name":"CityDrive AV-3 Van","status":"needs_charge","battery_pct":13.85,"lng":-80.9857,"lat":46.59935},{"car_id":7,"model_name":"CityDrive Mini-E","status":"free","battery_pct":98.25,"lng":-81.10839,"lat":46.43243},{"car_id":8,"model_name":"CityDrive AV-3 Van","status":"on_ride","battery_pct":92.55,"lng":-80.97927,"lat":46.60961},{"car_id":9,"model_name":"CityDrive AV-3 Van","status":"on_ride","battery_pct":49.81,"lng":-80.98031,"lat":46.44097},{"car_id":10,"model_name":"CityDrive AV-3 Van","status":"free","battery_pct":53.07,"lng":-80.97503,"lat":46.61013},{"car_id":11,"model_name":"CityDrive AV-1 Sedan","status":"free","battery_pct":80.62,"lng":-80.91682,"lat":46.70493},{"car_id":12,"model_name":"CityDrive Mini-E","status":"free","battery_pct":45.62,"lng":-80.97411,"lat":46.44748},{"car_id":13,"model_name":"CityDrive AV-3 Van","status":"on_ride","battery_pct":49.27,"lng":-80.94915,"lat":46.51496},{"car_id":14,"model_name":"CityDrive Mini-E","status":"free","battery_pct":87.33,"lng":-81.09814,"lat":46.42921},{"car_id":15,"model_name":"CityDrive AV-3 Van","status":"on_ride","battery_pct":91.96,"lng":-80.96207,"lat":46.51878},{"car_id":16,"model_name":"CityDrive AV-2 SUV","status":"offline","battery_pct":76.79,"lng":-81.00082,"lat":46.50054},{"car_id":17,"model_name":"CityDrive AV-X Pilot","status":"on_ride","battery_pct":52.08,"lng":-80.96105,"lat":46.51643},{"car_id":18,"model_name":"CityDrive AV-2 SUV","status":"free","battery_pct":99.83,"lng":-80.95043,"lat":46.48659},{"car_id":19,"model_name":"CityDrive AV-2 SUV","status":"needs_charge","battery_pct":9.86,"lng":-81.04709,"lat":46.48158},{"car_id":20,"model_name":"CityDrive Mini-E","status":"free","battery_pct":59.81,"lng":-81.09947,"lat":46.43435},{"car_id":21,"model_name":"CityDrive AV-1 Sedan","status":"free","battery_pct":79.22,"lng":-81.05048,"lat":46.47875},{"car_id":22,"model_name":"CityDrive AV-1 Sedan","status":"charging","battery_pct":76.66,"lng":-80.86261,"lat":46.56851},{"car_id":23,"model_name":"CityDrive AV-3 Van","status":"on_ride","battery_pct":91.93,"lng":-80.95691,"lat":46.51235},{"car_id":24,"model_name":"CityDrive AV-3 Van","status":"free","battery_pct":91.58,"lng":-81.04333,"lat":46.47811},{"car_id":25,"model_name":"CityDrive AV-X Pilot","status":"free","battery_pct":84.56,"lng":-80.86789,"lat":46.56078},{"car_id":26,"model_name":"CityDrive AV-1 Sedan","status":"on_ride","battery_pct":56.07,"lng":-81.09609,"lat":46.43886},{"car_id":27,"model_name":"CityDrive AV-2 SUV","status":"needs_charge","battery_pct":21.72,"lng":-80.97399,"lat":46.6103},{"car_id":28,"model_name":"CityDrive Mini-E","status":"free","battery_pct":40.57,"lng":-81.20663,"lat":46.58494},{"car_id":29,"model_name":"CityDrive Mini-E","status":"free","battery_pct":43.35,"lng":-80.97331,"lat":46.60546},{"car_id":30,"model_name":"CityDrive AV-2 SUV","status":"on_ride","battery_pct":62.5,"lng":-81.05169,"lat":46.47839},{"car_id":31,"model_name":"CityDrive AV-3 Van","status":"on_ride","battery_pct":55.26,"lng":-81.04343,"lat":46.48066},{"car_id":32,"model_name":"CityDrive AV-3 Van","status":"free","battery_pct":49.61,"lng":-81.00241,"lat":46.48232},{"car_id":33,"model_name":"CityDrive AV-1 Sedan","status":"free","battery_pct":35.47,"lng":-81.20176,"lat":46.58022},{"car_id":34,"model_name":"CityDrive AV-2 SUV","status":"free","battery_pct":39.61,"lng":-81.00906,"lat":46.49544},{"car_id":35,"model_name":"CityDrive AV-X Pilot","status":"free","battery_pct":82.02,"lng":-80.95363,"lat":46.509},{"car_id":36,"model_name":"CityDrive AV-1 Sedan","status":"charging","battery_pct":61.46,"lng":-80.97638,"lat":46.45098},{"car_id":37,"model_name":"CityDrive AV-1 Sedan","status":"free","battery_pct":65.36,"lng":-80.97777,"lat":46.60296},{"car_id":38,"model_name":"CityDrive AV-3 Van","status":"free","battery_pct":61.17,"lng":-80.86585,"lat":46.56705},{"car_id":39,"model_name":"CityDrive AV-2 SUV","status":"free","battery_pct":69.86,"lng":-81.09694,"lat":46.42948},{"car_id":40,"model_name":"CityDrive Mini-E","status":"needs_charge","battery_pct":23.7,"lng":-80.96043,"lat":46.48748},{"car_id":41,"model_name":"CityDrive AV-X Pilot","status":"free","battery_pct":77.39,"lng":-81.09694,"lat":46.4337},{"car_id":42,"model_name":"CityDrive Mini-E","status":"needs_charge","battery_pct":12.02,"lng":-81.19643,"lat":46.58997},{"car_id":43,"model_name":"CityDrive Mini-E","status":"offline","battery_pct":38.81,"lng":-81.00826,"lat":46.48811},{"car_id":44,"model_name":"CityDrive AV-3 Van","status":"charging","battery_pct":86.03,"lng":-81.19621,"lat":46.58071},{"car_id":45,"model_name":"CityDrive Mini-E","status":"charging","battery_pct":71.12,"lng":-80.95325,"lat":46.49123},{"car_id":46,"model_name":"CityDrive AV-X Pilot","status":"free","battery_pct":72.65,"lng":-80.91934,"lat":46.70505},{"car_id":47,"model_name":"CityDrive AV-X Pilot","status":"on_ride","battery_pct":65.99,"lng":-81.19953,"lat":46.5778},{"car_id":48,"model_name":"CityDrive AV-X Pilot","status":"needs_charge","battery_pct":11.16,"lng":-80.9212,"lat":46.70911},{"car_id":49,"model_name":"CityDrive AV-X Pilot","status":"free","battery_pct":96.2,"lng":-80.97755,"lat":46.60129},{"car_id":50,"model_name":"CityDrive AV-X Pilot","status":"free","battery_pct":62.25,"lng":-81.0019,"lat":46.49556},{"car_id":51,"model_name":"CityDrive AV-3 Van","status":"free","battery_pct":78.53,"lng":-80.97568,"lat":46.45309},{"car_id":52,"model_name":"CityDrive AV-3 Van","status":"on_ride","battery_pct":54.5,"lng":-81.00628,"lat":46.49683},{"car_id":53,"model_name":"CityDrive AV-1 Sedan","status":"on_ride","battery_pct":99.9,"lng":-81.0959,"lat":46.42613},{"car_id":54,"model_name":"CityDrive AV-1 Sedan","status":"free","battery_pct":95.66,"lng":-80.97947,"lat":46.60508},{"car_id":55,"model_name":"CityDrive AV-3 Van","status":"needs_charge","battery_pct":17.23,"lng":-81.00483,"lat":46.49721},{"car_id":56,"model_name":"CityDrive AV-X Pilot","status":"on_ride","battery_pct":35.51,"lng":-80.96923,"lat":46.4513},{"car_id":57,"model_name":"CityDrive AV-1 Sedan","status":"needs_charge","battery_pct":10.28,"lng":-80.94996,"lat":46.50745},{"car_id":58,"model_name":"CityDrive AV-3 Van","status":"free","battery_pct":74.31,"lng":-80.97661,"lat":46.60018},{"car_id":59,"model_name":"CityDrive AV-1 Sedan","status":"on_ride","battery_pct":66.75,"lng":-81.00038,"lat":46.50694},{"car_id":60,"model_name":"CityDrive AV-2 SUV","status":"free","battery_pct":35.23,"lng":-80.97812,"lat":46.60961}],"zones":[{"zone_id":1,"name":"Chelmsford","congestion_level":5,"ring":[{"lat":46.574000000000005,"lng":-81.21300000000001},{"lat":46.574000000000005,"lng":-81.193},{"lat":46.594,"lng":-81.193},{"lat":46.594,"lng":-81.21300000000001},{"lat":46.574000000000005,"lng":-81.21300000000001}]},{"zone_id":2,"name":"Valley East","congestion_level":5,"ring":[{"lat":46.595,"lng":-80.99000000000001},{"lat":46.595,"lng":-80.97},{"lat":46.614999999999995,"lng":-80.97},{"lat":46.614999999999995,"lng":-80.99000000000001},{"lat":46.595,"lng":-80.99000000000001}]},{"zone_id":3,"name":"Capreol","congestion_level":3,"ring":[{"lat":46.699000000000005,"lng":-80.92500000000001},{"lat":46.699000000000005,"lng":-80.905},{"lat":46.719,"lng":-80.905},{"lat":46.719,"lng":-80.92500000000001},{"lat":46.699000000000005,"lng":-80.92500000000001}]},{"zone_id":4,"name":"The Donovan","congestion_level":3,"ring":[{"lat":46.492000000000004,"lng":-81.013},{"lat":46.492000000000004,"lng":-80.993},{"lat":46.512,"lng":-80.993},{"lat":46.512,"lng":-81.013},{"lat":46.492000000000004,"lng":-81.013}]},{"zone_id":5,"name":"New Sudbury","congestion_level":0,"ring":[{"lat":46.503,"lng":-80.96600000000001},{"lat":46.503,"lng":-80.946},{"lat":46.522999999999996,"lng":-80.946},{"lat":46.522999999999996,"lng":-80.96600000000001},{"lat":46.503,"lng":-80.96600000000001}]},{"zone_id":6,"name":"Downtown","congestion_level":0,"ring":[{"lat":46.481,"lng":-81.003},{"lat":46.481,"lng":-80.98299999999999},{"lat":46.501,"lng":-80.98299999999999},{"lat":46.501,"lng":-81.003},{"lat":46.481,"lng":-81.003}]},{"zone_id":7,"name":"Minnow Lake","congestion_level":2,"ring":[{"lat":46.478,"lng":-80.96600000000001},{"lat":46.478,"lng":-80.946},{"lat":46.498,"lng":-80.946},{"lat":46.498,"lng":-80.96600000000001},{"lat":46.478,"lng":-80.96600000000001}]},{"zone_id":8,"name":"Gatchell","congestion_level":1,"ring":[{"lat":46.473,"lng":-81.018},{"lat":46.473,"lng":-80.99799999999999},{"lat":46.492999999999995,"lng":-80.99799999999999},{"lat":46.492999999999995,"lng":-81.018},{"lat":46.473,"lng":-81.018}]},{"zone_id":9,"name":"Copper Cliff","congestion_level":3,"ring":[{"lat":46.468,"lng":-81.057},{"lat":46.468,"lng":-81.03699999999999},{"lat":46.488,"lng":-81.03699999999999},{"lat":46.488,"lng":-81.057},{"lat":46.468,"lng":-81.057}]},{"zone_id":10,"name":"South End","congestion_level":5,"ring":[{"lat":46.437000000000005,"lng":-80.986},{"lat":46.437000000000005,"lng":-80.966},{"lat":46.457,"lng":-80.966},{"lat":46.457,"lng":-80.986},{"lat":46.437000000000005,"lng":-80.986}]},{"zone_id":11,"name":"Garson","congestion_level":1,"ring":[{"lat":46.555,"lng":-80.878},{"lat":46.555,"lng":-80.85799999999999},{"lat":46.574999999999996,"lng":-80.85799999999999},{"lat":46.574999999999996,"lng":-80.878},{"lat":46.555,"lng":-80.878}]},{"zone_id":12,"name":"Coniston","congestion_level":2,"ring":[{"lat":46.478,"lng":-80.857},{"lat":46.478,"lng":-80.83699999999999},{"lat":46.498,"lng":-80.83699999999999},{"lat":46.498,"lng":-80.857},{"lat":46.478,"lng":-80.857}]},{"zone_id":13,"name":"Lively Walden","congestion_level":5,"ring":[{"lat":46.423,"lng":-81.11200000000001},{"lat":46.423,"lng":-81.092},{"lat":46.443,"lng":-81.092},{"lat":46.443,"lng":-81.11200000000001},{"lat":46.423,"lng":-81.11200000000001}]}],"stations":[{"station_id":1,"zone_id":6,"capacity":12,"lng":-80.993,"lat":46.491},{"station_id":2,"zone_id":5,"capacity":10,"lng":-80.956,"lat":46.513},{"station_id":3,"zone_id":10,"capacity":12,"lng":-80.976,"lat":46.447},{"station_id":4,"zone_id":9,"capacity":10,"lng":-81.047,"lat":46.478},{"station_id":5,"zone_id":11,"capacity":6,"lng":-80.868,"lat":46.565},{"station_id":6,"zone_id":2,"capacity":12,"lng":-80.98,"lat":46.605}],"stats":[{"status":"free","cars":30,"avg_battery":69.2},{"status":"on_ride","cars":15,"avg_battery":65.8},{"status":"needs_charge","cars":8,"avg_battery":15},{"status":"charging","cars":5,"avg_battery":77.4},{"status":"offline","cars":2,"avg_battery":57.8}]};
+// Served over http(s) -> same origin. Opened as a local file -> try the local backend.
+const API_BASE = location.protocol.indexOf('http') === 0 ? '' : 'http://localhost:3000';
+
+const COLORS = { free:'#2E9E5B', on_ride:'#2B6CB0', charging:'#0E9AA7', needs_charge:'#E07A1F', offline:'#8A8F98' };
+const color = s => COLORS[s] || '#7A4DD1';
+const pretty = s => (s || '').replace(/_/g,' ');
+
+const map = L.map('map', { zoomControl:true }).setView([46.49, -81.00], 11);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+
+const zonesLayer = L.layerGroup().addTo(map);
+const stationsLayer = L.layerGroup().addTo(map);
+const carsLayer = L.layerGroup().addTo(map);
+const stationIcon = L.divIcon({ className:'', html:'<div class="stn">⚡</div>', iconSize:[22,22], iconAnchor:[11,11] });
+
+function render(d) {
+  zonesLayer.clearLayers(); stationsLayer.clearLayers(); carsLayer.clearLayers();
+  (d.zones||[]).forEach(z => {
+    if (!z.ring || !z.ring.length) return;
+    L.polygon(z.ring.map(p => [p.lat, p.lng]),
+      { color:'#3949AB', weight:1.3, fillColor:'#3949AB', fillOpacity:0.06 })
+      .bindTooltip(z.name, { sticky:true }).addTo(zonesLayer);
+  });
+  (d.stations||[]).forEach(s => L.marker([s.lat, s.lng], { icon: stationIcon })
+      .bindTooltip('Charging station #' + s.station_id + ' · capacity ' + s.capacity)
+      .addTo(stationsLayer));
+  (d.cars||[]).forEach(c => L.circleMarker([c.lat, c.lng],
+      { radius:6, color:'#fff', weight:1.3, fillColor:color(c.status), fillOpacity:1 })
+      .bindTooltip('Car ' + c.car_id + ' · ' + c.model_name + ' · ' + pretty(c.status) + ' · ' + Math.round(c.battery_pct) + '%',
+                   { className:'car' })
+      .addTo(carsLayer));
+  renderStats(d.stats || []);
+}
+
+function renderStats(stats) {
+  const total = stats.reduce((a,s) => a + Number(s.cars), 0);
+  document.getElementById('sub').textContent = 'Greater Sudbury · ' + total + ' cars';
+  document.getElementById('stats').innerHTML = stats.map(s =>
+    '<div class="row"><span class="dot" style="background:' + color(s.status) + '"></span>' +
+    '<span>' + pretty(s.status) + '</span>' +
+    '<span class="n">' + s.cars + '</span>' +
+    '<span class="b">~' + Math.round(s.avg_battery) + '%</span></div>').join('');
+}
+
+function badge(live) {
+  const b = document.getElementById('badge');
+  b.className = live ? 'live' : 'snap';
+  b.textContent = live ? 'Live — MariaDB' : 'Snapshot';
+}
+
+// Legend
+document.getElementById('legrows').innerHTML =
+  ['free','on_ride','charging','needs_charge','offline'].map(s =>
+    '<div class="row"><span class="dot" style="background:' + color(s) + '"></span>' + pretty(s) + '</div>').join('');
+
+// Start from baked-in data, then try to go live.
+render(BOOTSTRAP);
+document.getElementById('foot').textContent = 'Source: snapshot from database';
+
+const get = p => fetch(API_BASE + p).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+async function load() {
+  const [cars, zones, stations, stats] = await Promise.all(
+    [get('/api/cars'), get('/api/zones'), get('/api/stations'), get('/api/stats')]);
+  render({ cars, zones, stations, stats });
+  badge(true);
+  const t = new Date();
+  document.getElementById('foot').textContent =
+    'Live from MariaDB · updated ' + t.toLocaleTimeString() + ' · refresh 5s';
+}
+load().then(() => setInterval(() => load().catch(() => {}), 5000)).catch(() => badge(false));
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "name": "citydrive-refresh-data",
+  "version": "1.0.0",
+  "description": "Re-read the CityDrive database and refresh the data embedded in the simulator page",
+  "scripts": { "refresh": "node refresh_data.js" },
+  "dependencies": { "dotenv": "^16.4.5", "mariadb": "^3.3.1" }
+}
